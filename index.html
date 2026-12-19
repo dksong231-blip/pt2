@@ -104,6 +104,8 @@ details summary{cursor:pointer;font-size:14px;font-weight:700;padding:8px 0;min-
 #ptab input,#ptab select{background:var(--bg);font-size:16px;color:var(--ink)}#ptab .ri{color:var(--mute);font-size:13px;text-align:center}
 #ptab .rnum{font:400 20px/1 Anton,sans-serif;padding:6px;height:44px;text-align:center;color:var(--acc)}#ptab .rname{display:flex;align-items:center;gap:4px}#ptab .rname input{font-weight:700;font-size:17px}
 #ptab .rrt{font-weight:700}#ptab .rrt.r3{border-color:var(--acc);color:var(--acc)}#ptab .rrt.r1{color:var(--mute)}#ptab tr.gst .rname input{border-color:var(--acc)}
+.team li{padding:0}.tpb{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;width:100%;padding:6px 6px;border-radius:8px;cursor:pointer;min-height:36px}.tpb:hover{background:color-mix(in srgb,var(--acc) 10%,transparent)}.tpb.sel{outline:3px solid #ffd400;background:color-mix(in srgb,#ffd400 18%,transparent)}.tpb:focus-visible{outline:3px solid var(--acc)}
+.swhint{font-size:14px;color:var(--mute);margin:10px 0 0}
 .tsq{margin-top:28px;padding-top:14px;border-top:6px solid var(--tc)}.tsq h2 small{font:500 14px "Noto Sans KR";color:var(--mute);margin-left:6px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.on{opacity:1}
@@ -406,7 +408,7 @@ function sqText(sq=SQ,title){let t=`[${title||S.team.name+' 스쿼드'}]\n`;
 function sqBlock(sq,key,btns){const ids=sortIds(sq.att.filter(byId)),field=ids.filter(id=>id!==sq.gkf),cs=field.map(id=>countQ(id,sq));const mx=cs.length?Math.max(...cs):0,mn=cs.length?Math.min(...cs):0;
  const groups={};cs.forEach(c=>groups[c]=(groups[c]||0)+1);const isS=(q,o)=>sel&&sel.key===key&&sel.q===q&&(o.k!=null?sel.k===o.k:sel.id===o.id);
  return`<div class="bar"><div class="stat">${ids.length}<small>인원</small></div>${Object.keys(groups).sort((a,b)=>b-a).map(k=>`<div class="stat">${groups[k]}명<small>${k}쿼터 출전</small></div>`).join('')}<div class="stat" style="color:${mx-mn<=1?'inherit':'var(--acc)'}">${mx-mn<=1?'균등':'차이 '+(mx-mn)}<small>${sq.gkf?'전담 키퍼 제외 ':''}출전 차이</small></div><span style="flex:1"></span>${btns}</div>
- <div class="res4">${sq.quarters.map((Qr,q)=>`<div class="pq"><h3>${q+1}쿼터 <small>${Qr.f}</small></h3><div class="pitch">${Qr.slots.map((s,k)=>{const p=byId(s.pid);return`<button class="tok ${p?'':'empty'} ${isS(q,{k})?'sel':''}" style="left:${s.x}%;top:${s.y}%" data-sw="${q}" data-sk="${key}" data-k="${k}"><i>${s.code}</i><span>${p?esc(p.name):'빈자리'}</span></button>`}).join('')}</div>
+ <p class="swhint">선수 두 명을 차례로 누르면 자리가 바뀌어요. 벤치 선수를 누르고 피치 선수를 누르면 교체돼요.</p><div class="res4">${sq.quarters.map((Qr,q)=>`<div class="pq"><h3>${q+1}쿼터 <small>${Qr.f}</small></h3><div class="pitch">${Qr.slots.map((s,k)=>{const p=byId(s.pid);return`<button class="tok ${p?'':'empty'} ${isS(q,{k})?'sel':''}" style="left:${s.x}%;top:${s.y}%" data-sw="${q}" data-sk="${key}" data-k="${k}"><i>${s.code}</i><span>${p?esc(p.name):'빈자리'}</span></button>`}).join('')}</div>
   <div class="bench"><div class="lt">벤치</div><div class="chips">${benchOf(q,sq).map(id=>`<button class="chip ${isS(q,{id})?'sel':''} ${sq.out[q]?.includes(id)?'out':''}" data-sw="${q}" data-sk="${key}" data-id="${id}">${esc(byId(id).name)}</button>`).join('')||'<span class="hint">없음</span>'}</div></div></div>`).join('')}</div>
  <div class="card" style="margin-top:18px"><h3>선수별 출전표</h3><div class="scroll"><table class="sum"><thead><tr><th>선수</th><th>1Q</th><th>2Q</th><th>3Q</th><th>4Q</th><th>합</th></tr></thead><tbody>${ids.map(id=>`<tr><td>${esc(byId(id).name)}</td>${sq.quarters.map(Qr=>{const s=Qr.slots.find(s=>s.pid===id);return`<td class="c ${s?'':'z'}">${s?s.code:'–'}</td>`}).join('')}<td class="c">${countQ(id,sq)}</td></tr>`).join('')}</tbody></table></div></div>`}
 function renderSquad(){const o=$('#sqout');if(!SQ||!SQ.quarters){o.innerHTML='';return}
@@ -425,7 +427,7 @@ function swapClick(key,q,k,id){const sq=sqOf(key);if(!sq)return;
  sel=null;if(key==='m')LS.set('fcoa-sq',SQ);re()}
 
 /* ---------- scrim ---------- */
-let TEAMS=null,SOLS=[];
+let TEAMS=null,SOLS=[],TSEL=null;
 function makeTeams(players,k,pairs){const n=players.length,idx=new Map(players.map((p,i)=>[p.id,i]));
  const ln=players.map(p=>LINE[p.pos[0]]==='G'?'G':(GEN[p.pos[0]]||LINE[p.pos[0]]||'M')),rt=players.map(p=>+p.rating||2);
  const pr=pairs.map(x=>[idx.get(x.a),idx.get(x.b),x.t]).filter(x=>x[0]!=null&&x[1]!=null);
@@ -445,8 +447,8 @@ function renderTeams(){const o=$('#scout');if(!TEAMS){o.innerHTML='';return}
  const{players,k,t}=TEAMS;const names=P.tnames.split(',').map(s=>s.trim());const cols=[S.team.color,'#222','#2b6cb0'];
  const teams=[...Array(k)].map((_,i)=>players.filter((p,j)=>t[j]===i));
  const lineOf=p=>LINE[p.pos[0]]==='G'?'G':(GEN[p.pos[0]]||LINE[p.pos[0]]||'M');
- o.innerHTML=`<div class="bar"><span class="hint">밸런스가 비슷한 조합 ${SOLS.length}개 중 하나예요.</span><span style="flex:1"></span><button class="btn" id="tcopy">텍스트 복사</button></div><div class="teams">${teams.map((tm,i)=>{const sum=tm.reduce((a,p)=>a+(+p.rating||2),0);
-  return`<div class="team" style="--tc:${cols[i]}"><h3>${esc(names[i]||`${i+1}팀`)}<small>${tm.length}명 · 실력 합 ${sum} · 평균 ${(sum/tm.length||0).toFixed(1)}</small></h3>${['G','D','M','F'].map(L=>{const ps=tm.filter(p=>lineOf(p)===L);return ps.length?`<div class="lt">${LN[L]} ${ps.length}</div><ul>${ps.map(p=>`<li><span>${esc(p.name)}</span><em>${esc(ko(p.pos).join('/')||'-')} · ${+p.rating||2}</em></li>`).join('')}</ul>`:''}).join('')}</div>`}).join('')}</div>`;
+ o.innerHTML=`<div class="bar"><span class="hint">${TEAMS.edited?'직접 바꾼 조합이에요.':`밸런스가 비슷한 조합 ${SOLS.length}개 중 하나예요.`} 선수를 누르고 다른 팀 선수를 누르면 서로 바뀌어요. 한 명만 옮기려면 선수를 누르고 "이 팀으로 옮기기"를 눌러요.</span><span style="flex:1"></span><button class="btn" id="tcopy">텍스트 복사</button></div><div class="teams">${teams.map((tm,i)=>{const sum=tm.reduce((a,p)=>a+(+p.rating||2),0);
+  return`<div class="team" style="--tc:${cols[i]}"><h3>${esc(names[i]||`${i+1}팀`)}<small>${tm.length}명 · 실력 합 ${sum} · 평균 ${(sum/tm.length||0).toFixed(1)}</small></h3>${TSEL!=null&&t[TSEL]!==i?`<button class="btn s p" data-tmv="${i}" style="width:100%;margin-bottom:8px">${esc(players[TSEL].name)} 이 팀으로 옮기기</button>`:''}${['G','D','M','F'].map(L=>{const ps=tm.filter(p=>lineOf(p)===L);return ps.length?`<div class="lt">${LN[L]} ${ps.length}</div><ul>${ps.map(p=>`<li><button class="tpb ${TSEL===players.indexOf(p)?'sel':''}" data-ts="${players.indexOf(p)}"><span>${esc(p.name)}</span><em>${esc(ko(p.pos).join('/')||'-')} · ${+p.rating||2}</em></button></li>`).join('')}</ul>`:''}).join('')}</div>`}).join('')}</div>`;
  const autoF=()=>{const m=Math.min(...teams.map(tm=>tm.length));const ok=FKEYS.filter(f=>FORM[f].length<=m);if(!ok.length)return FKEYS.reduce((a,f)=>FORM[f].length<FORM[a].length?f:a);const L=Math.max(...ok.map(f=>FORM[f].length));return ok.find(f=>FORM[f].length===L)};
  TEAMS.teams=teams;TEAMS.names=teams.map((_,i)=>names[i]||`${i+1}팀`);TEAMS.cols=cols;
  o.innerHTML+=`<details class="card" style="margin-top:16px" ${TSQ||P.sfOpen?'open':''} id="sfbox"><summary style="font-size:17px">쿼터별 라인업 짜기 <span class="hint">(선택)</span></summary><p class="hint" style="margin-top:0">필요할 때만 열어서 쓰세요. 팀마다 4쿼터 동안 모두 비슷하게 뛰도록 배치해요. 결과에서 선수 두 명을 차례로 누르면 자리를 바꿀 수 있어요.</p><div class="row"><label class="f" style="flex:0 1 240px">포메이션 (필드 인원)<select id="sf">${fOpts(P.sf&&FORM[P.sf]?P.sf:autoF())}</select></label><span style="flex:1"></span><button class="btn p" id="tsqgen">팀별 4쿼터 짜기</button></div></details>`;
@@ -573,6 +575,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(d.qp!=null){const c=P.qc[+d.qp],id=d.id;if(c.must.includes(id)){c.must=c.must.filter(x=>x!==id);c.out.push(id)}else if(c.out.includes(id))c.out=c.out.filter(x=>x!==id);else c.must.push(id);saveUI();renderQ();return}
  if(d.fxadd!=null){P.qc[+d.fxadd].fixed.push({pid:'',code:FORM[P.qc[+d.fxadd].f][0][0]});saveUI();renderQ();return}
  if(d.fxdel!=null){P.qc[+d.fxdel].fixed.splice(+d.j,1);saveUI();renderQ();return}
+ if(d.ts!=null){const j=+d.ts,t=TEAMS.t;
+  if(TSEL==null||TSEL===j){TSEL=TSEL===j?null:j;renderTeams();return}
+  if(t[TSEL]===t[j]){TSEL=j;renderTeams();return}
+  const nt=t.slice();[nt[TSEL],nt[j]]=[nt[j],nt[TSEL]];TEAMS={...TEAMS,t:nt,edited:true};TSEL=null;
+  if(TSQ){TSQ=null;renderTSQ();toast('팀이 바뀌어서 쿼터 배치를 지웠어요')}else toast('서로 바꿨어요');renderTeams();return}
+ if(d.tmv!=null){const nt=TEAMS.t.slice();nt[TSEL]=+d.tmv;TEAMS={...TEAMS,t:nt,edited:true};TSEL=null;
+  if(TSQ){TSQ=null;renderTSQ();toast('팀이 바뀌어서 쿼터 배치를 지웠어요')}else toast('옮겼어요');renderTeams();return}
  if(d.sw!=null){swapClick(d.sk||'m',+d.sw,d.k!=null?+d.k:null,d.id||null);return}
  if(d.tsc!=null){navigator.clipboard.writeText(sqText(TSQ.sqs[+d.tsc],TSQ.names[+d.tsc]+' 쿼터 배치')).then(()=>toast('복사했어요'),()=>toast('복사가 막혔어요'));return}
  if(d.txi!=null){const sq=TSQ.sqs[+d.txi],Qr=sq.quarters[0];P.xi.f=Qr.f;P.xi.slots=Qr.slots.map(s=>s.pid||'');P.xi.subs=benchOf(0,sq);saveUI();P.tab='xi';location.hash='poster';renderPosterForm();drawPoster();return}
@@ -602,7 +611,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'scr':case'scr2':{const ps=attending('att2');if(ps.length<4){toast('참석자가 4명 이상이어야 해요');return}
    if(b.id==='scr'||!SOLS.length){const r=makeTeams(ps,+P.tk,P.pairs);SOLS=r.sols;TEAMS={players:ps,k:+P.tk,t:SOLS[0],i:0}}
    else{const i=(TEAMS.i+1)%SOLS.length;TEAMS={...TEAMS,t:SOLS[i],i}}
-   $('#scr2').disabled=SOLS.length<2;TSQ=null;sel=null;renderTeams();renderTSQ();break}
+   $('#scr2').disabled=SOLS.length<2;TSQ=null;TSEL=null;sel=null;renderTeams();renderTSQ();break}
   case'tsqgen':{const f=$('#sf').value;b.disabled=true;setTimeout(()=>{TSQ={sqs:TEAMS.teams.map(tm=>makeSquad(tm,[0,1,2,3].map(()=>({f,must:[],out:[],fixed:[]})),P.gkFull)),names:TEAMS.names,cols:TEAMS.cols};sel=null;renderTSQ();b.disabled=false;b.textContent='다시 짜기';$('#tsqout').scrollIntoView({behavior:'smooth'})},30);break}
   case'tcopy':navigator.clipboard.writeText(TEAMS.text).then(()=>toast('복사했어요'),()=>toast('복사가 막혔어요'));break;
   case'padd':{const a=$('#pa').value,bb=$('#pb').value;if(!a||a===bb)return;P.pairs.push({a,b:bb,t:$('#pt').value});saveUI();renderPairs();break}
