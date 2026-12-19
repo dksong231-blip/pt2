@@ -107,6 +107,10 @@ details summary{cursor:pointer;font-size:14px;font-weight:700;padding:8px 0;min-
 .team li{padding:0}.tpb{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;width:100%;padding:6px 6px;border-radius:8px;cursor:pointer;min-height:36px}.tpb:hover{background:color-mix(in srgb,var(--acc) 10%,transparent)}.tpb.sel{outline:3px solid #ffd400;background:color-mix(in srgb,#ffd400 18%,transparent)}.tpb:focus-visible{outline:3px solid var(--acc)}
 .swhint{font-size:14px;color:var(--mute);margin:10px 0 0}
 .tsq{margin-top:28px;padding-top:14px;border-top:6px solid var(--tc)}.tsq h2 small{font:500 14px "Noto Sans KR";color:var(--mute);margin-left:6px}
+.pv canvas{width:100%;height:auto;display:block;border-radius:10px;box-shadow:0 8px 30px #0003;background:#222;cursor:pointer;touch-action:none}
+#selbox{position:absolute;border:2px dashed #ffd400;box-shadow:0 0 0 1px #0008;border-radius:4px;pointer-events:none}
+#ted label.f,#tctl>label.f{flex:none}#tctl .row>label.f{flex:1 1 160px}
+.nud{display:grid;grid-template-columns:repeat(3,44px);gap:4px}.nud button{min-height:40px;padding:0}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
@@ -164,6 +168,10 @@ details summary{cursor:pointer;font-size:14px;font-weight:700;padding:8px 0;min-
  <div class="seg" id="pseg"><button data-p="md" class="on">매치데이</button><button data-p="xi">선발 11</button><button data-p="res">경기 결과</button></div>
  <div class="grid2">
   <div class="stack">
+   <div class="card stack" id="ted"><h3 style="margin:0">포스터 꾸미기</h3><p class="hint" style="margin:0">미리보기에서 글자나 엠블럼을 누르면 선택되고, 그대로 끌면 위치가 옮겨져요.</p>
+    <div class="row" id="fxrow" style="padding:10px 12px;background:var(--bg);border-radius:10px"><label class="f">사진 위 검정 그라데이션 <span class="hint" id="fxdv"></span><input type="range" id="fxdim" min="0" max="1.2" step="0.05"></label><label class="row" id="fxlinel" style="gap:8px;font-size:15px;flex:0 0 auto"><input type="checkbox" id="fxline" style="width:20px;height:20px"> 흰 줄 표시</label></div>
+    <label class="f">편집할 글자 / 엠블럼<select id="tsel"></select></label><div id="tctl" class="stack" style="gap:10px"></div>
+    <div class="row"><button class="btn s" id="treset1">이 글자 되돌리기</button><button class="btn s" id="tresetall">이 포스터 글자 모두 되돌리기</button></div></div>
    <div class="card stack" id="f-md">
     <div class="row"><label class="f">상대팀<input type="text" data-m="md.opp"></label><label class="f">대회/구분<input type="text" data-m="md.label" placeholder="친선전, 리그 3R"></label></div>
     <div class="row"><label class="f">날짜<input type="date" data-m="md.date"></label><label class="f">킥오프<input type="time" data-m="md.time"></label></div>
@@ -192,7 +200,7 @@ details summary{cursor:pointer;font-size:14px;font-weight:700;padding:8px 0;min-
    </div>
   </div>
   <div class="stack sticky">
-   <div class="pv"><img id="pimg" alt="포스터 미리보기"></div>
+   <div class="pv" style="position:relative"><canvas id="cv" width="1080" height="1350" aria-label="포스터 미리보기"></canvas><div id="selbox" hidden></div></div>
    <div class="row"><button class="btn p" id="pdl">이미지 저장</button><span class="hint" id="pdlh"></span></div>
    <div class="card cap stack"><h3 style="margin:0">인스타 문구</h3><textarea id="captxt" placeholder="문구 만들기를 누르면 기본 문구가 채워져요. 자유롭게 고쳐 쓰세요."></textarea><div class="row"><button class="btn d" id="capgen">문구 만들기</button><button class="btn" id="capcp">복사</button><span class="hint" id="caph"></span></div></div>
   </div>
@@ -224,7 +232,7 @@ details summary{cursor:pointer;font-size:14px;font-weight:700;padding:8px 0;min-
 </section>
 </main>
 <datalist id="names"></datalist>
-<canvas id="cv" width="1080" height="1350" hidden></canvas>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -466,11 +474,17 @@ async function refreshLogo(){LOGO=S.team.logo?await loadImg(S.team.logo):null}
 const F={big:'Anton, "Black Han Sans", sans-serif',kr:'"Black Han Sans", Anton, sans-serif',body:'"Noto Sans KR", sans-serif'};
 async function fonts(txt){try{await Promise.all([`100px Anton`,`40px "Black Han Sans"`,`700 30px "Noto Sans KR"`].map(f=>document.fonts.load(f,txt)))}catch(e){}}
 function cover(c,img,x,y,w,h,zoom=1,oy=.5){const s=Math.max(w/img.width,h/img.height)*zoom,iw=img.width*s,ih=img.height*s;c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.drawImage(img,x+(w-iw)/2,y+(h-ih)*oy,iw,ih);c.restore()}
+let BOX=[],SEEN=[],AUTO={},SELID=null;
+const ovOf=(id,mk)=>{P.ov=P.ov||{};const T=P.ov[P.tab]=P.ov[P.tab]||{};if(mk&&!T[id])T[id]={};return T[id]||{}};
+function tx(id,c,t,x,y,size,font,color,align='left',maxW=0){if(!SEEN.includes(id))SEEN.push(id);if(AUTO[id]==null)AUTO[id]=t;const o=ovOf(id);if(o.hide)return size;
+ if(id[0]!=='*'&&o.t!=null&&o.t!=='')t=o.t;x+=o.dx||0;y+=o.dy||0;const k=o.s||1;size=Math.round(size*k);if(maxW)maxW=maxW*k;if(o.c)color=o.c;
+ const r=txt(c,t,x,y,size,font,color,align,maxW);const w=c.measureText(t).width;const x0=align==='center'?x-w/2:align==='right'?x-w:x;if(t!=='')BOX.push({id,x0,y0:y-r*.85,x1:x0+w,y1:y+r*.2});return r}
 function txt(c,t,x,y,size,font,color,align='left',maxW=0){c.font=`${size}px ${font}`;if(maxW)while(c.measureText(t).width>maxW&&size>14){size-=2;c.font=`${size}px ${font}`}c.fillStyle=color;c.textAlign=align;c.fillText(t,x,y);return size}
-function logoAt(c,x,y,s){if(LOGO){const r=Math.min(s/LOGO.width,s/LOGO.height);c.drawImage(LOGO,x+(s-LOGO.width*r)/2,y+(s-LOGO.height*r)/2,LOGO.width*r,LOGO.height*r);return true}return false}
-function grad(c,stops){const g=c.createLinearGradient(0,0,0,1350);stops.forEach(([o,a])=>g.addColorStop(o,`rgba(0,0,0,${a})`));c.fillStyle=g;c.fillRect(0,0,1080,1350)}
+function logoAt(c,x,y,s){if(LOGO){if(!SEEN.includes('logo'))SEEN.push('logo');const o=ovOf('logo');if(o.hide)return true;const k=o.s||1,cx=x+s/2+(o.dx||0),cy=y+s/2+(o.dy||0);s*=k;x=cx-s/2;y=cy-s/2;BOX.push({id:'logo',x0:x,y0:y,x1:x+s,y1:y+s});const r=Math.min(s/LOGO.width,s/LOGO.height);c.drawImage(LOGO,x+(s-LOGO.width*r)/2,y+(s-LOGO.height*r)/2,LOGO.width*r,LOGO.height*r);return true}return false}
+const FXD={dim:1,line:true};const fxv=k=>{const f=(P.fx||{})[P.tab]||{};return f[k]??FXD[k]};
+function grad(c,stops){const g=c.createLinearGradient(0,0,0,1350);const m=fxv('dim');stops.forEach(([o,a])=>g.addColorStop(o,`rgba(0,0,0,${a*m})`));c.fillStyle=g;c.fillRect(0,0,1080,1350)}
 function ball(c,x,y,r){c.save();c.beginPath();c.arc(x,y,r,0,7);c.fillStyle='#fff';c.fill();c.fillStyle='#111';c.beginPath();for(let i=0;i<5;i++){const a=-Math.PI/2+i*2*Math.PI/5;c.lineTo(x+Math.cos(a)*r*.42,y+Math.sin(a)*r*.42)}c.fill();c.restore()}
-function header(c,acc,right){const has=logoAt(c,60,56,84);txt(c,(S.team.name||'FCOA').toUpperCase(),has?160:60,118,54,F.big,'#fff');if(right)txt(c,right,1020,112,32,F.body.replace('"Noto','700 "Noto'),'#fff','right',420)}
+function header(c,acc,right){const has=logoAt(c,60,56,84);tx('h_team',c,(S.team.name||'FCOA').toUpperCase(),has?160:60,118,54,F.big,'#fff');if(right)tx('h_label',c,right,1020,112,32,F.body.replace('"Noto','700 "Noto'),'#fff','right',420)}
 const B7=`"Noto Sans KR", sans-serif`;
 
 async function drawMD(c){const d=P.md,acc=S.team.color,team=(S.team.name||'FCOA').toUpperCase(),opp=d.opp||'상대팀';
@@ -480,37 +494,37 @@ async function drawMD(c){const d=P.md,acc=S.team.color,team=(S.team.name||'FCOA'
  else{c.fillStyle=acc;c.beginPath();c.moveTo(560,0);c.lineTo(1080,0);c.lineTo(1080,700);c.lineTo(260,1350);c.lineTo(0,1350);c.lineTo(0,1200);c.closePath();c.globalAlpha=.9;c.fill();c.globalAlpha=1;
   c.strokeStyle='rgba(255,255,255,.08)';c.lineWidth=40;for(let i=-4;i<12;i++){c.beginPath();c.moveTo(i*160,1350);c.lineTo(i*160+900,0);c.stroke()}}
  header(c,acc,d.label);
- txt(c,'MATCH',52,770,236,F.big,'#fff');txt(c,'DAY',52,1000,236,F.big,PHOTO.md?acc:'#fff');
+ tx('md_match',c,'MATCH',52,770,236,F.big,'#fff');tx('md_day',c,'DAY',52,1000,236,F.big,PHOTO.md?acc:'#fff');
  c.font=`64px ${F.kr}`;c.textAlign='left';const w1=c.measureText(team).width;
- txt(c,team,60,1095,64,F.kr,'#fff');txt(c,'VS',60+w1+26,1095,64,F.big,PHOTO.md?acc:'#0d0d0f');txt(c,opp,60+w1+26+c.measureText('VS').width+26,1095,64,F.kr,'#fff','left',1020-(60+w1+52+70));
- c.fillStyle='rgba(255,255,255,.35)';c.fillRect(60,1140,960,2);
+ tx('md_team',c,team,60,1095,64,F.kr,'#fff');tx('md_vs',c,'VS',60+w1+26,1095,64,F.big,PHOTO.md?acc:'#0d0d0f');tx('md_opp',c,opp,60+w1+26+c.measureText('VS').width+26,1095,64,F.kr,'#fff','left',1020-(60+w1+52+70));
+ if(fxv('line')){c.fillStyle='rgba(255,255,255,.35)';c.fillRect(60,1140,960,2)}
  const cols=[['DATE',fmtDate(d.date)],['KICK OFF',d.time||''],['VENUE',d.venue||'']];const cw=[260,240,460];let x=60;
- cols.forEach(([l,v],i)=>{txt(c,l,x,1196,30,F.big,acc==='#ffffff'?'#ddd':'rgba(255,255,255,.65)');txt(c,v,x,1262,46,F.kr,'#fff','left',cw[i]-20);x+=cw[i]})}
+ cols.forEach(([l,v],i)=>{tx('md_l'+i,c,l,x,1196,30,F.big,acc==='#ffffff'?'#ddd':'rgba(255,255,255,.65)');tx('md_v'+i,c,v,x,1262,46,F.kr,'#fff','left',cw[i]-20);x+=cw[i]})}
 
 async function drawXI(c){const d=P.xi,acc=S.team.color,team=(S.team.name||'FCOA').toUpperCase(),slots=FORM[d.f];
  const starters=slots.map((s,k)=>({s,p:byId(d.slots[k])}));const subs=d.subs.map(byId).filter(Boolean);
  const all=starters.map(x=>x.p?.name||'').join('')+subs.map(p=>p.name).join('')+(d.opp||'')+team;
  await fonts('STARTINGXISUBSTITUTESVS0123456789.:·'+all+DAYS.join('')+slots.map(s=>s[0]).join(''));
  c.fillStyle='#0d0d0f';c.fillRect(0,0,1080,1350);
- if(PHOTO.xi){cover(c,PHOTO.xi,0,0,1080,1350);c.fillStyle='rgba(10,10,12,.82)';c.fillRect(0,0,1080,1350)}
+ if(PHOTO.xi){cover(c,PHOTO.xi,0,0,1080,1350);c.fillStyle=`rgba(10,10,12,${.82*fxv('dim')})`;c.fillRect(0,0,1080,1350)}
  c.fillStyle=acc;c.fillRect(0,0,1080,14);
  const has=logoAt(c,920,48,100);
- txt(c,'STARTING XI',56,170,140,F.big,'#fff');
+ tx('xi_title',c,'STARTING XI',56,170,140,F.big,'#fff');
  const sub=[team,d.opp?'VS '+d.opp:'',[fmtDate(d.date),d.time].filter(Boolean).join(' ')].filter(Boolean).join('   ·   ');
- txt(c,sub,60,232,34,`700 ${B7}`.replace('700 ',''),'rgba(255,255,255,.75)','left',960);
+ tx('xi_sub',c,sub,60,232,34,`700 ${B7}`.replace('700 ',''),'rgba(255,255,255,.75)','left',960);
  const px=60,py=270,pw=960,ph=800;
  c.fillStyle='rgba(255,255,255,.045)';c.fillRect(px,py,pw,ph);c.strokeStyle='rgba(255,255,255,.2)';c.lineWidth=3;c.strokeRect(px,py,pw,ph);
  c.strokeStyle='rgba(255,255,255,.1)';c.beginPath();c.arc(px+pw/2,py,120,0,Math.PI);c.stroke();c.strokeRect(px+pw*.2,py+ph-120,pw*.6,120);
  starters.forEach(({s,p})=>{const x=px+s[1]/100*pw,y=py+66+(s[2]-13)/79*(ph-200);
   c.beginPath();c.arc(x,y,46,0,7);c.fillStyle=p?acc:'rgba(255,255,255,.12)';c.fill();c.lineWidth=4;c.strokeStyle='#fff';c.stroke();
-  txt(c,p&&p.num!==''&&p.num!=null?String(p.num):'',x,y+17,48,F.big,'#fff','center');
-  txt(c,p?p.name:'',x,y+92,34,F.kr,'#fff','center',200);
-  txt(c,s[0],x,y+124,22,`${B7}`,'rgba(255,255,255,.6)','center')});
- txt(c,'SUBSTITUTES',60,1128,40,F.big,acc);
+  tx('*xi_num',c,p&&p.num!==''&&p.num!=null?String(p.num):'',x,y+17,48,F.big,'#fff','center');
+  tx('*xi_name',c,p?p.name:'',x,y+92,34,F.kr,'#fff','center',200);
+  tx('*xi_pos',c,s[0],x,y+124,22,`${B7}`,'rgba(255,255,255,.6)','center')});
+ tx('xi_subt',c,'SUBSTITUTES',60,1128,40,F.big,acc);
  c.font=`32px ${F.kr}`;let x=60,y=1182;
  subs.forEach(p=>{const label=(p.num!==''&&p.num!=null?p.num+'  ':'')+p.name;const w=c.measureText(label).width+46;if(x+w>1030){x=60;y+=52}
-  if(y>1300)return;txt(c,p.num!==''&&p.num!=null?String(p.num):'',x,y,32,F.big,acc);const nw=p.num!==''&&p.num!=null?c.measureText(String(p.num)).width+12:0;c.font=`32px ${F.kr}`;txt(c,p.name,x+nw,y,32,F.kr,'#fff');x+=w});
- if(!subs.length)txt(c,'-',60,1182,32,F.kr,'rgba(255,255,255,.5)')}
+  if(y>1300)return;tx('*xi_snum',c,p.num!==''&&p.num!=null?String(p.num):'',x,y,32,F.big,acc);const nw=p.num!==''&&p.num!=null?c.measureText(String(p.num)).width+12:0;c.font=`32px ${F.kr}`;tx('*xi_sname',c,p.name,x+nw,y,32,F.kr,'#fff');x+=w});
+ if(!subs.length)tx('xi_none',c,'-',60,1182,32,F.kr,'rgba(255,255,255,.5)')}
 
 async function drawRES(c){const d=P.res,acc=S.team.color,team=(S.team.name||'FCOA').toUpperCase(),opp=d.opp||'상대팀',us=+d.us||0,them=+d.them||0;
  const sc=d.scorers.filter(s=>s.name.trim());
@@ -519,24 +533,58 @@ async function drawRES(c){const d=P.res,acc=S.team.color,team=(S.team.name||'FCO
  if(PHOTO.res){cover(c,PHOTO.res,0,0,1080,1350);grad(c,[[0,.75],[.45,.6],[.7,.85],[1,.95]])}
  else{c.fillStyle=acc;c.fillRect(0,0,1080,560);c.fillStyle='rgba(0,0,0,.18)';c.beginPath();c.moveTo(0,560);c.lineTo(1080,420);c.lineTo(1080,560);c.fill()}
  header(c,acc,d.label);
- txt(c,'FULL TIME',60,250,110,F.big,'#fff');
+ tx('r_title',c,'FULL TIME',60,250,110,F.big,'#fff');
  const res=us>them?'WIN':us<them?'LOSS':'DRAW';
- c.font=`44px ${F.big}`;const rw=c.measureText(res).width+48;c.fillStyle=PHOTO.res?acc:'#fff';c.fillRect(1020-rw,180,rw,72);txt(c,res,1020-rw/2,236,44,F.big,PHOTO.res?'#fff':acc,'center');
- txt(c,String(us),300,640,330,F.big,'#fff','center');txt(c,String(them),780,640,330,F.big,'#fff','center');txt(c,':',540,590,200,F.big,'#fff','center');
- txt(c,team,300,730,52,F.kr,'#fff','center',400);txt(c,opp,780,730,52,F.kr,'#fff','center',400);
- txt(c,[fmtDate(d.date),d.venue].filter(Boolean).join('   ·   '),540,790,30,B7,'rgba(255,255,255,.7)','center',960);
- c.fillStyle='rgba(255,255,255,.3)';c.fillRect(60,830,960,2);
- if(sc.length){txt(c,'GOALS',60,900,46,F.big,acc);const two=sc.length>5;
+ c.font=`44px ${F.big}`;const rw=c.measureText(res).width+48;{const o=ovOf('r_res');if(!o.hide){c.fillStyle=PHOTO.res?acc:'#fff';c.fillRect(1020-rw+(o.dx||0),180+(o.dy||0),rw,72)}}tx('r_res',c,res,1020-rw/2,236,44,F.big,PHOTO.res?'#fff':acc,'center');
+ tx('r_us',c,String(us),300,640,330,F.big,'#fff','center');tx('r_them',c,String(them),780,640,330,F.big,'#fff','center');tx('r_colon',c,':',540,590,200,F.big,'#fff','center');
+ tx('r_team',c,team,300,730,52,F.kr,'#fff','center',400);tx('r_opp',c,opp,780,730,52,F.kr,'#fff','center',400);
+ tx('r_date',c,[fmtDate(d.date),d.venue].filter(Boolean).join('   ·   '),540,790,30,B7,'rgba(255,255,255,.7)','center',960);
+ if(fxv('line')){c.fillStyle='rgba(255,255,255,.3)';c.fillRect(60,830,960,2)}
+ if(sc.length){tx('r_goals',c,'GOALS',60,900,46,F.big,acc);const two=sc.length>5;
   sc.slice(0,10).forEach((s,i)=>{const col=two?i%2:0,row=two?Math.floor(i/2):i,x=60+col*480,y=965+row*62;ball(c,x+18,y-14,17);
-   c.font=`40px ${F.kr}`;const nm=s.name.trim();txt(c,nm,x+52,y,40,F.kr,'#fff','left',two?330:700);const g=+s.g||1;if(g>1){c.font=`40px ${F.kr}`;const w=Math.min(c.measureText(nm).width,two?330:700);txt(c,g+'골',x+52+w+14,y,36,F.kr,acc)}})}
+   c.font=`40px ${F.kr}`;const nm=s.name.trim();tx('*r_sc',c,nm,x+52,y,40,F.kr,'#fff','left',two?330:700);const g=+s.g||1;if(g>1){c.font=`40px ${F.kr}`;const w=Math.min(c.measureText(nm).width,two?330:700);tx('*r_g',c,g+'골',x+52+w+14,y,36,F.kr,acc)}})}
  else txt(c,'',60,900,40,F.big,acc);
- if(d.mom){txt(c,'MOM',60,1296,40,F.big,acc);txt(c,d.mom,160,1296,40,F.kr,'#fff','left',800)}}
+ if(d.mom){tx('r_momt',c,'MOM',60,1296,40,F.big,acc);tx('r_mom',c,d.mom,160,1296,40,F.kr,'#fff','left',800)}}
 
-let drawT,lastBlob=null;
-function drawPoster(){clearTimeout(drawT);drawT=setTimeout(async()=>{const c=$('#cv').getContext('2d');c.textBaseline='alphabetic';
- if(!LOGO&&S.team.logo)await refreshLogo();
- await({md:drawMD,xi:drawXI,res:drawRES})[P.tab](c);
- $('#cv').toBlob(b=>{if(!b)return;lastBlob=b;const u=URL.createObjectURL(b);const im=$('#pimg');if(im.dataset.u)URL.revokeObjectURL(im.dataset.u);im.dataset.u=u;im.src=u},'image/png')},120)}
+let drawT,drawing=false,again=false;
+function drawPoster(ms=120){clearTimeout(drawT);drawT=setTimeout(drawNow,ms)}
+async function drawNow(){if(drawing){again=true;return}drawing=true;try{const c=$('#cv').getContext('2d');c.textBaseline='alphabetic';
+ if(!LOGO&&S.team.logo)await refreshLogo();BOX=[];SEEN=[];AUTO={};
+ await({md:drawMD,xi:drawXI,res:drawRES})[P.tab](c);showSel();renderTedList();renderFx()}finally{drawing=false}if(again){again=false;drawNow()}}
+const LBL={logo:'엠블럼 (로고)',h_team:'팀 이름 (상단)',h_label:'대회/구분 (상단)',md_match:'MATCH',md_day:'DAY',md_team:'우리 팀 이름',md_vs:'VS',md_opp:'상대팀 이름',md_l0:'DATE 제목',md_l1:'KICK OFF 제목',md_l2:'VENUE 제목',md_v0:'날짜',md_v1:'킥오프 시간',md_v2:'장소',
+ xi_title:'STARTING XI',xi_sub:'팀 · 상대 · 날짜 줄','*xi_num':'선발 등번호 (전체)','*xi_name':'선발 이름 (전체)','*xi_pos':'선발 포지션 (전체)',xi_subt:'SUBSTITUTES 제목','*xi_snum':'교체 등번호 (전체)','*xi_sname':'교체 이름 (전체)',xi_none:'교체 없음 표시',
+ r_title:'FULL TIME',r_res:'WIN / LOSS / DRAW',r_us:'우리 점수',r_them:'상대 점수',r_colon:'점수 사이 :',r_team:'우리 팀 이름',r_opp:'상대팀 이름',r_date:'날짜 · 장소 줄',r_goals:'GOALS 제목','*r_sc':'득점자 이름 (전체)','*r_g':'골 수 (전체)',r_momt:'MOM 제목',r_mom:'MOM 이름'};
+let tedSig='';
+function renderTedList(){const sig=P.tab+'|'+SEEN.join(',')+'|'+SELID;if(sig===tedSig)return;tedSig=sig;
+ $('#tsel').innerHTML='<option value="">— 글자를 고르세요 —</option>'+SEEN.map(id=>`<option value="${id}" ${id===SELID?'selected':''}>${esc(LBL[id]||id)}${ovOf(id).hide?' (숨김)':''}</option>`).join('')}
+function showSel(){const b=$('#selbox'),bx=BOX.filter(x=>x.id===SELID);if(!bx.length){b.hidden=true;return}
+ const x0=Math.min(...bx.map(x=>x.x0))-8,y0=Math.min(...bx.map(x=>x.y0))-8,x1=Math.max(...bx.map(x=>x.x1))+8,y1=Math.max(...bx.map(x=>x.y1))+8;
+ Object.assign(b.style,{left:x0/10.8+'%',top:y0/13.5+'%',width:(x1-x0)/10.8+'%',height:(y1-y0)/13.5+'%'});b.hidden=false}
+const toHex=c=>{const x=document.createElement('canvas').getContext('2d');x.fillStyle=c;const v=x.fillStyle;return v[0]==='#'?v:'#ffffff'};
+function renderTedCtl(){const el=$('#tctl');if(!SELID){el.innerHTML='<p class="hint" style="margin:0">위에서 고르거나 미리보기의 글자를 눌러 주세요.</p>';return}
+ const o=ovOf(SELID),img=SELID==='logo',grp=SELID[0]==='*'||img;
+ el.innerHTML=`<label class="f">문구${grp?` <span class="hint">${img?'(그림이라 문구는 없어요)':'(여러 글자 묶음이라 문구는 바꿀 수 없어요)'}</span>`:''}<input type="text" id="tt" value="${esc(o.t||'')}" placeholder="${esc(AUTO[SELID]||'')}" ${grp?'disabled':''} ${img?'hidden':''}></label>
+ <div class="row"><label class="f">크기 <span class="hint" id="tsv">${Math.round((o.s||1)*100)}%</span><input type="range" id="ts" min="0.4" max="2.5" step="0.05" value="${o.s||1}"></label>
+ <label class="f" style="flex:0 0 120px;${img?'display:none':''}">색<span class="row" style="flex-wrap:nowrap;gap:6px"><input type="color" id="tc" value="${toHex(o.c||'#ffffff')}" style="min-height:40px;width:56px;padding:2px"><button class="btn s" id="tcx" ${o.c?'':'disabled'}>기본</button></span></label></div>
+ <div class="row" style="align-items:flex-start"><div><div class="lt" style="margin:0 0 4px">위치 미세 조정</div><div class="nud"><span></span><button class="btn s" data-tn="0,-5" aria-label="위로">↑</button><span></span><button class="btn s" data-tn="-5,0" aria-label="왼쪽">←</button><button class="btn s" data-tn="0,0" aria-label="위치 되돌리기" title="위치 되돌리기">●</button><button class="btn s" data-tn="5,0" aria-label="오른쪽">→</button><span></span><button class="btn s" data-tn="0,5" aria-label="아래로">↓</button></div></div>
+ <label class="row" style="gap:8px;font-size:15px;margin-top:22px"><input type="checkbox" id="th" ${o.hide?'checked':''} style="width:20px;height:20px"> ${img?'엠블럼':'이 글자'} 숨기기</label></div>`}
+function renderFx(){const d=fxv('dim');$('#fxdim').value=d;$('#fxdv').textContent=Math.round(d*100)+'%'+(PHOTO[P.tab]?'':' (배경 사진을 넣으면 보여요)');$('#fxline').checked=fxv('line');$('#fxlinel').style.display=P.tab==='xi'?'none':''}
+document.addEventListener('input',e=>{const id=e.target.id;if(id!=='fxdim'&&id!=='fxline')return;P.fx=P.fx||{};const f=P.fx[P.tab]=P.fx[P.tab]||{};if(id==='fxdim')f.dim=+e.target.value;else f.line=e.target.checked;saveUI();renderFx();drawPoster(30)});
+function selectTxt(id){SELID=id||null;tedSig='';renderTedCtl();renderTedList();showSel()}
+(()=>{const cv=$('#cv');let drag=null;const pt=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*1080/r.width,y:(e.clientY-r.top)*1350/r.height}};
+ cv.addEventListener('pointerdown',e=>{const p=pt(e);const h=[...BOX].reverse().find(b=>p.x>=b.x0-12&&p.x<=b.x1+12&&p.y>=b.y0-12&&p.y<=b.y1+12);
+  if(!h){selectTxt(null);return}if(h.id!==SELID)selectTxt(h.id);const o=ovOf(h.id,true);drag={sx:p.x,sy:p.y,dx:o.dx||0,dy:o.dy||0,o};cv.setPointerCapture(e.pointerId);e.preventDefault()});
+ cv.addEventListener('pointermove',e=>{if(!drag)return;const p=pt(e);drag.o.dx=Math.round(drag.dx+p.x-drag.sx);drag.o.dy=Math.round(drag.dy+p.y-drag.sy);drawPoster(0)});
+ const end=()=>{if(drag){drag=null;saveUI()}};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end)})();
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!SELID)return;
+ if(b.dataset.tn!=null){const[dx,dy]=b.dataset.tn.split(',').map(Number);const o=ovOf(SELID,true);if(!dx&&!dy){o.dx=0;o.dy=0}else{o.dx=(o.dx||0)+dx;o.dy=(o.dy||0)+dy}saveUI();drawPoster(0)}
+ if(b.id==='tcx'){delete ovOf(SELID,true).c;saveUI();renderTedCtl();drawPoster(0)}
+ if(b.id==='treset1'){delete P.ov[P.tab][SELID];saveUI();renderTedCtl();tedSig='';drawPoster(0)}});
+document.addEventListener('click',e=>{if(e.target.id==='tresetall'){P.ov=P.ov||{};P.ov[P.tab]={};P.fx=P.fx||{};P.fx[P.tab]={};saveUI();renderTedCtl();tedSig='';drawPoster(0);toast('이 포스터 글자를 처음대로 돌렸어요')}});
+document.addEventListener('input',e=>{const el=e.target;if(!SELID||!['tt','ts','tc','th'].includes(el.id))return;const o=ovOf(SELID,true);
+ if(el.id==='tt')o.t=el.value;if(el.id==='ts'){o.s=+el.value;$('#tsv').textContent=Math.round(o.s*100)+'%'}if(el.id==='tc'){o.c=el.value;$('#tcx').disabled=false}if(el.id==='th'){o.hide=el.checked;tedSig=''}
+ saveUI();drawPoster(30)});
+document.addEventListener('change',e=>{if(e.target.id==='tsel')selectTxt(e.target.value)});
 
 function renderPosterForm(){$$('#pseg button').forEach(b=>b.classList.toggle('on',b.dataset.p===P.tab));['md','xi','res'].forEach(k=>$('#f-'+k).hidden=k!==P.tab);
  $$('[data-m]').forEach(el=>{const[a,b]=el.dataset.m.split('.');el.value=P[a][b]??''});
@@ -598,7 +646,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(d.gclr){const ids=S.players.filter(p=>p.guest).map(p=>p.id);if(!ids.length){toast('용병이 없어요');return}dropPlayers(ids);toast(`용병 ${ids.length}명을 뺐어요`);return}
  if(d.sub){const s=P.xi.subs;P.xi.subs=s.includes(d.sub)?s.filter(x=>x!==d.sub):[...s,d.sub];saveUI();renderPosterForm();drawPoster();return}
  if(d.scdel!=null){P.res.scorers.splice(+d.scdel,1);saveUI();renderPosterForm();drawPoster();return}
- if(d.p){P.tab=d.p;saveUI();renderPosterForm();$('#captxt').value=LS.get('fcoa-cap-'+P.tab,'');drawPoster();return}
+ if(d.p){P.tab=d.p;SELID=null;tedSig='';renderTedCtl();saveUI();renderPosterForm();$('#captxt').value=LS.get('fcoa-cap-'+P.tab,'');drawPoster();return}
  switch(b.id){
   case'gen':{const ps=attending('att');{const mn=Math.min(...P.qc.map(c=>FORM[c.f].length));if(ps.length<mn){toast(`참석자가 ${mn}명 이상이어야 해요`);return}}
    for(const c of P.qc){c.fixed=c.fixed.filter(f=>f.pid)}
@@ -650,7 +698,7 @@ document.addEventListener('change',async e=>{const el=e.target,d=el.dataset;
  if(el.id==='bkin'&&el.files[0]){try{const d=JSON.parse(await el.files[0].text());if(!d.S||!d.S.players)throw 0;S=d.S;LS.set('fcoa-state2',S);if(d.P){Object.assign(P,d.P);saveUI()}if(d.SQ){SQ=d.SQ;LS.set('fcoa-sq',SQ)}LOGO=null;await refreshLogo();renderAll();toast('백업을 불러왔어요')}catch(e){toast('백업 파일을 읽지 못했어요')}el.value='';return}
  if(el.id==='tlogo'&&el.files[0]){const img=await loadImg(URL.createObjectURL(el.files[0]));if(!img)return;const s=Math.min(1,320/Math.max(img.width,img.height));const cv=document.createElement('canvas');cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);S.team.logo=cv.toDataURL('image/png');await refreshLogo();touch();applyTeam();toast('로고를 넣었어요')}});
 
-async function download(){if(!lastBlob)return;const names={md:'matchday',xi:'starting-xi',res:'result'};const fn=`${(S.team.name||'fcoa').toLowerCase().replace(/\s+/g,'-')}-${names[P.tab]}.png`;
+async function download(){const lastBlob=await new Promise(r=>$('#cv').toBlob(r,'image/png'));if(!lastBlob)return;const names={md:'matchday',xi:'starting-xi',res:'result'};const fn=`${(S.team.name||'fcoa').toLowerCase().replace(/\s+/g,'-')}-${names[P.tab]}.png`;
  saveFile(fn,lastBlob,'이미지를 저장했어요')}
 async function saveFile(fn,blob,msg){
  if(window.showSaveFilePicker){try{const ext=fn.split('.').pop();const h=await showSaveFilePicker({suggestedName:fn,types:[{description:ext.toUpperCase(),accept:{[blob.type||'application/octet-stream']:['.'+ext]}}]});const w=await h.createWritable();await w.write(blob);await w.close();toast(msg);return}catch(e){if(e&&e.name==='AbortError')return}}
@@ -665,7 +713,7 @@ async function genCap(b){const ta=$('#captxt'),h=$('#caph');const sample=await c
 
 /* ---------- init ---------- */
 $('#gkfull').checked=P.gkFull;$('#tk').value=P.tk;$('#tnames').value=P.tnames;$('#captxt').value=LS.get('fcoa-cap-'+P.tab,'');
-renderAll();route();refreshLogo();
+renderAll();route();refreshLogo();renderTedCtl();
 if(SQ)$('#gen').textContent='다시 짜기';
 }
 </script>
